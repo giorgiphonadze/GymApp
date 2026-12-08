@@ -1,6 +1,6 @@
 # Gym CRM – Docker setup
 
-Files: `Dockerfile` (multi-stage, non-root JRE 21 image), `.dockerignore`, `docker-compose.yml` (app + PostgreSQL), `.env.example`.
+Files: `Dockerfile` (multi-stage, non-root JRE 21 image), `.dockerignore`, `compose.yml` (app + PostgreSQL), `.env.example`.
 
 The app runs with the existing Spring `dev` profile (`application-dev.properties`), which reads `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` from the environment. `JWT_SECRET` is also injected at startup. No credentials are in the image. Logs go to stdout (Spring Boot default).
 The DB host in `DB_URL` is the Compose service name `db` (`jdbc:postgresql://db:5432/...`), reachable over the `gymcrm-net` network.
@@ -48,3 +48,23 @@ docker compose stop && docker compose start
 docker compose down                 # remove containers, keep data volume
 docker compose down -v              # also delete database data
 ```
+
+
+## Microservices stack
+
+`compose.yml` runs `db`, `eureka` (Discovery Server, `eureka-server/`), `trainer-workload` (`trainer-workload-service/`) and `app` (Gym CRM), each with its own image and healthcheck.
+
+    docker compose up -d --build
+    docker compose ps                                  # every service should become (healthy)
+    docker logs -f gymcrm-trainer-workload             # logs of a single service
+    curl http://localhost:8761                         # Eureka dashboard: GYM-CRM and TRAINER-WORKLOAD-SERVICE registered
+    curl http://localhost:8081/actuator/health         # Trainer Workload health
+    curl http://localhost:8081/swagger-ui.html         # Trainer Workload Swagger contract
+
+Startup: `eureka` must be healthy before `trainer-workload` and `app` start; both keep retrying registration, so they also re-register after Eureka restarts.
+
+Gym CRM finds the workload service through Eureka by the name `trainer-workload-service` (no IP addresses). It notifies it when a training is added and when a trainee is deleted (`POST /api/trainer-workloads`). Calls use connect/read timeouts (`WORKLOAD_CONNECT_TIMEOUT_MS`, `WORKLOAD_READ_TIMEOUT_MS`) and a Resilience4j circuit breaker; while the workload service is down the fallback logs a warning and Gym CRM keeps working.
+
+Failure demo: `docker stop gymcrm-trainer-workload`, add a few trainings (first calls hit the timeout, then the circuit opens and calls return immediately), `docker start gymcrm-trainer-workload`.
+
+Run a service on its own: `docker compose up -d --build eureka trainer-workload`.

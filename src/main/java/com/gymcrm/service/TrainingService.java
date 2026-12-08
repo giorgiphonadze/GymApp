@@ -25,13 +25,16 @@ public class TrainingService {
     private final TrainerDAO trainerDAO;
     private final AuthenticationService authenticationService;
     private final GymMetrics metrics;
+    private final TrainerWorkloadPublisher workloadPublisher;
 
     public TrainingService(TrainingDAO trainingDAO, TrainerDAO trainerDAO,
-                           AuthenticationService authenticationService, GymMetrics metrics) {
+                           AuthenticationService authenticationService, GymMetrics metrics,
+                           TrainerWorkloadPublisher workloadPublisher) {
         this.trainingDAO = trainingDAO;
         this.trainerDAO = trainerDAO;
         this.authenticationService = authenticationService;
         this.metrics = metrics;
+        this.workloadPublisher = workloadPublisher;
     }
 
     @Transactional
@@ -48,6 +51,7 @@ public class TrainingService {
         Training training = new Training(trainer, trainee,
                 trainingName, trainer.getSpecialization(), date, duration);
         trainingDAO.save(training);
+        workloadPublisher.trainingAdded(training);
         metrics.recordTrainingCreated(training.getTrainingType());
         log.info("Created Training: {} for Trainee: {} and Trainer: {}",
                 trainingName, traineeUsername, trainerUsername);

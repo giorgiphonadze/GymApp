@@ -35,6 +35,8 @@ class TrainingServiceTest {
     private TraineeDAO traineeDAO;
     @Mock
     private TrainerDAO trainerDAO;
+    @Mock
+    private TrainerWorkloadPublisher workloadPublisher;
 
     private SimpleMeterRegistry meterRegistry;
     private TrainingService trainingService;
@@ -44,7 +46,7 @@ class TrainingServiceTest {
         meterRegistry = new SimpleMeterRegistry();
         GymMetrics metrics = new GymMetrics(meterRegistry);
         trainingService = new TrainingService(trainingDAO, trainerDAO,
-                new AuthenticationService(traineeDAO, trainerDAO, metrics), metrics);
+                new AuthenticationService(traineeDAO, trainerDAO, metrics), metrics, workloadPublisher);
     }
 
     private Trainee traineeWithPassword(String password) {
@@ -71,6 +73,8 @@ class TrainingServiceTest {
         verify(trainingDAO).save(captor.capture());
         assertEquals(TrainingType.YOGA, captor.getValue().getTrainingType());
         assertEquals("Training 1", captor.getValue().getTrainingName());
+        verify(workloadPublisher).trainingAdded(captor.getValue());
+        verify(workloadPublisher).trainingAdded(captor.getValue());
         assertEquals(1.0, meterRegistry.get("gym.trainings.created").tag("trainingType", "yoga").counter().count());
     }
 

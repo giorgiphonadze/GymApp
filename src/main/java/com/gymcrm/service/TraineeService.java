@@ -4,6 +4,7 @@ import com.gymcrm.dao.TraineeDAO;
 import com.gymcrm.dao.TrainerDAO;
 import com.gymcrm.domain.Trainee;
 import com.gymcrm.domain.Trainer;
+import com.gymcrm.domain.Training;
 import com.gymcrm.domain.UserType;
 import com.gymcrm.metrics.GymMetrics;
 import com.gymcrm.utils.UserUtils;
@@ -26,13 +27,16 @@ public class TraineeService {
     private final TrainerDAO trainerDAO;
     private final AuthenticationService authenticationService;
     private final GymMetrics metrics;
+    private final TrainerWorkloadPublisher workloadPublisher;
 
     public TraineeService(TraineeDAO traineeDAO, TrainerDAO trainerDAO,
-                          AuthenticationService authenticationService, GymMetrics metrics) {
+                          AuthenticationService authenticationService, GymMetrics metrics,
+                          TrainerWorkloadPublisher workloadPublisher) {
         this.traineeDAO = traineeDAO;
         this.trainerDAO = trainerDAO;
         this.authenticationService = authenticationService;
         this.metrics = metrics;
+        this.workloadPublisher = workloadPublisher;
     }
 
     @Transactional
@@ -67,7 +71,9 @@ public class TraineeService {
     @Transactional
     public void deleteTrainee(String username) {
         Trainee trainee = authenticationService.requireTrainee(username);
+        List<Training> trainings = trainee.getTrainings() == null ? List.of() : List.copyOf(trainee.getTrainings());
         traineeDAO.delete(trainee);
+        workloadPublisher.trainingsDeleted(trainings);
         log.info("Deleted Trainee: {}", username);
     }
 
