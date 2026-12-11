@@ -14,9 +14,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Map;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -27,36 +24,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import(GlobalExceptionHandler.class)
 class TrainerWorkloadControllerTest {
 
-    private static final String VALID_BODY = """
-            {"trainerUsername":"Jane.Doe","trainerFirstName":"Jane","trainerLastName":"Doe","isActive":true,
-             "trainingDate":"2026-03-05","trainingDurationMinutes":60,"actionType":"ADD"}""";
-
     @Autowired
     private MockMvc mockMvc;
     @MockBean
     private TrainerWorkloadService service;
-
-    @Test
-    void validUpdateIsAccepted() throws Exception {
-        mockMvc.perform(post("/api/trainer-workloads").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
-                .andExpect(status().isOk());
-
-        verify(service).update(any());
-    }
-
-    @Test
-    void invalidUpdateIsRejectedWithBadRequest() throws Exception {
-        mockMvc.perform(post("/api/trainer-workloads").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"trainerUsername\":\"\",\"trainingDurationMinutes\":-1}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.trainerUsername").exists());
-    }
-
-    @Test
-    void malformedJsonIsRejectedWithBadRequest() throws Exception {
-        mockMvc.perform(post("/api/trainer-workloads").contentType(MediaType.APPLICATION_JSON).content("{bad"))
-                .andExpect(status().isBadRequest());
-    }
 
     @Test
     void summaryIsReturned() throws Exception {
@@ -76,11 +47,16 @@ class TrainerWorkloadControllerTest {
     }
 
     @Test
-    void unexpectedFailureIsMaskedAsGenericError() throws Exception {
-        doThrow(new NullPointerException()).when(service).update(any());
+    void workloadCanNoLongerBeUpdatedOverRest() throws Exception {
+        mockMvc.perform(post("/api/trainer-workloads").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNotFound());
+    }
 
-        mockMvc.perform(post("/api/trainer-workloads").contentType(MediaType.APPLICATION_JSON).content(VALID_BODY))
+    @Test
+    void unexpectedFailureIsMaskedAsGenericError() throws Exception {
+        when(service.getSummary("Jane.Doe")).thenThrow(new NullPointerException());
+
+        mockMvc.perform(get("/api/trainer-workloads/Jane.Doe"))
                 .andExpect(status().isInternalServerError());
     }
 }
-

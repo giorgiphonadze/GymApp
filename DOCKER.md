@@ -52,19 +52,29 @@ docker compose down -v              # also delete database data
 
 ## Microservices stack
 
-`compose.yml` runs `db`, `eureka` (Discovery Server, `eureka-server/`), `trainer-workload` (`trainer-workload-service/`) and `app` (Gym CRM), each with its own image and healthcheck.
+`compose.yml` runs `db`, `activemq` (ActiveMQ Classic broker), `eureka` (Discovery Server, `eureka-server/`), `trainer-workload` (`trainer-workload-service/`, 2 replicas by default) and `app` (Gym CRM), each with its own image and healthcheck.
 
     docker compose up -d --build
     docker compose ps                                  # every service should become (healthy)
-    docker logs -f gymcrm-trainer-workload             # logs of a single service
+    docker compose logs -f trainer-workload            # logs of all workload replicas
     curl http://localhost:8761                         # Eureka dashboard: GYM-CRM and TRAINER-WORKLOAD-SERVICE registered
-    curl http://localhost:8081/actuator/health         # Trainer Workload health
+    curl http://localhost:8081/actuator/health         # Trainer Workload health (replicas use ports 8081-8085)
     curl http://localhost:8081/swagger-ui.html         # Trainer Workload Swagger contract
+    start http://localhost:8161/admin/queues.jsp       # ActiveMQ console (ACTIVEMQ_WEB_USER / ACTIVEMQ_WEB_PASSWORD)
 
-Startup: `eureka` must be healthy before `trainer-workload` and `app` start; both keep retrying registration, so they also re-register after Eureka restarts.
+Startup: `eureka` and `activemq` must be healthy before `trainer-workload` and `app` start.
 
-Gym CRM finds the workload service through Eureka by the name `trainer-workload-service` (no IP addresses). It notifies it when a training is added and when a trainee is deleted (`POST /api/trainer-workloads`). Calls use connect/read timeouts (`WORKLOAD_CONNECT_TIMEOUT_MS`, `WORKLOAD_READ_TIMEOUT_MS`) and a Resilience4j circuit breaker; while the workload service is down the fallback logs a warning and Gym CRM keeps working.
+### Asynchronous communication (ActiveMQ)
 
-Failure demo: `docker stop gymcrm-trainer-workload`, add a few trainings (first calls hit the timeout, then the circuit opens and calls return immediately), `docker start gymcrm-trainer-workload`.
+Gym CRM no longer calls the workload service over REST. When a training is added or a trainee is deleted it publishes a JSON message to the `trainer.workload.updates` queue; the workload service consumes it with a Spring `@JmsListener`.
 
-Run a service on its own: `docker compose up -d --build eureka trainer-workload`.
+- Messages are sent only after the database transaction commits, so a rolled back operation never changes a trainer workload. If the broker is unreachable the failure is logged and the user request still succeeds.
+- Each message carries `JMSXGroupID = trainer username`, so updates of one trainer are always processed in order while different trainers are processed in parallel.
+- Horizontal scaling: every replica competes for messages on the same queue, and each replica runs `WORKLOAD_MIN_CONSUMERS`..`WORKLOAD_MAX_CONSUMERS` concurrent consumers. Scale with `docker compose up -d --scale trainer-workload=4`.
+- Messages with missing required information are moved to `trainer.workload.updates.dlq` with a `deadLetterReason` property.
+- Messages that cannot be read (broken JSON) or keep failing are rolled back and redelivered with exponential back-off (3 times in dev, 5 in prod); after that the broker moves them to `ActiveMQ.DLQ`.
+- Broker URL, credentials, consumer concurrency and redelivery are configured per Spring profile (`local`, `dev`, `stg`, `prod`) and can be overridden with `ACTIVEMQ_BROKER_URL`, `ACTIVEMQ_USER`, `ACTIVEMQ_PASSWORD`, `WORKLOAD_QUEUE`, `WORKLOAD_DLQ`.
+
+Failure demo: `docker compose stop trainer-workload`, add a few trainings (they wait in the queue, see the ActiveMQ console), `docker compose start trainer-workload` and the backlog is processed.
+
+Run without Docker: start a broker (`docker run -d -p 61616:61616 -p 8161:8161 apache/activemq-classic:6.1.3`), then run both applications with the default `local` profile.

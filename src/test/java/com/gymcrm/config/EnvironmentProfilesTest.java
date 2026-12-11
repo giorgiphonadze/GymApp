@@ -30,6 +30,35 @@ class EnvironmentProfilesTest {
         });
     }
 
+    @ParameterizedTest(name = "{0} profile connects to {1}")
+    @CsvSource({
+            "local, tcp://localhost:61616",
+            "dev,   tcp://localhost:61616",
+            "stg,   failover:(tcp://stg-mq.gymcrm.internal:61616)",
+            "prod,  failover:(tcp://prod-mq-1.gymcrm.internal:61616,tcp://prod-mq-2.gymcrm.internal:61616)"
+    })
+    void eachProfileDefinesItsOwnMessageBroker(String profile, String brokerUrlPrefix) {
+        runner.withPropertyValues("spring.profiles.active=" + profile).run(context -> {
+            var environment = context.getEnvironment();
+            assertTrue(environment.getRequiredProperty("spring.activemq.broker-url").startsWith(brokerUrlPrefix));
+            assertEquals("trainer.workload.updates", environment.getRequiredProperty("gym.messaging.workload.queue"));
+        });
+    }
+
+    @Test
+    void brokerSettingsCanBeOverriddenThroughEnvironmentVariables() {
+        runner.withPropertyValues("spring.profiles.active=prod",
+                        "ACTIVEMQ_BROKER_URL=tcp://mq.example:61616",
+                        "ACTIVEMQ_USER=gym",
+                        "WORKLOAD_QUEUE=custom.queue")
+                .run(context -> {
+                    var environment = context.getEnvironment();
+                    assertEquals("tcp://mq.example:61616", environment.getRequiredProperty("spring.activemq.broker-url"));
+                    assertEquals("gym", environment.getRequiredProperty("spring.activemq.user"));
+                    assertEquals("custom.queue", environment.getRequiredProperty("gym.messaging.workload.queue"));
+                });
+    }
+
     @Test
     void localProfileIsUsedWhenNoProfileIsRequested() {
         runner.run(context -> assertTrue(

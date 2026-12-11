@@ -1,20 +1,16 @@
 package com.gymcrm.workload.controller;
 
 import com.gymcrm.workload.dto.WorkloadSummaryResponse;
-import com.gymcrm.workload.dto.WorkloadUpdateRequest;
 import com.gymcrm.workload.service.TrainerWorkloadService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,18 +24,6 @@ public class TrainerWorkloadController {
 
     public TrainerWorkloadController(TrainerWorkloadService service) {
         this.service = service;
-    }
-
-    @Operation(summary = "Add or remove training minutes of a trainer")
-    @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "Workload updated"),
-            @ApiResponse(responseCode = "400", description = "Validation failed")
-    })
-    @PostMapping
-    public ResponseEntity<Void> updateWorkload(@Valid @RequestBody WorkloadUpdateRequest request) {
-        log.info("REST request to {} workload of trainer {}", request.actionType(), request.trainerUsername());
-        service.update(request);
-        return ResponseEntity.ok().build();
     }
 
     @Operation(summary = "Get monthly workload summary of a trainer")
