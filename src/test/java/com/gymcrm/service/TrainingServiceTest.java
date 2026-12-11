@@ -16,6 +16,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -35,6 +36,8 @@ class TrainingServiceTest {
     private TraineeDAO traineeDAO;
     @Mock
     private TrainerDAO trainerDAO;
+    @Mock
+    private TrainerWorkloadPublisher workloadPublisher;
 
     private SimpleMeterRegistry meterRegistry;
     private TrainingService trainingService;
@@ -44,7 +47,8 @@ class TrainingServiceTest {
         meterRegistry = new SimpleMeterRegistry();
         GymMetrics metrics = new GymMetrics(meterRegistry);
         trainingService = new TrainingService(trainingDAO, trainerDAO,
-                new AuthenticationService(traineeDAO, trainerDAO, metrics), metrics);
+                new AuthenticationService(traineeDAO, trainerDAO, new BCryptPasswordEncoder(4), metrics), metrics,
+                workloadPublisher);
     }
 
     private Trainee traineeWithPassword(String password) {
@@ -71,6 +75,7 @@ class TrainingServiceTest {
         verify(trainingDAO).save(captor.capture());
         assertEquals(TrainingType.YOGA, captor.getValue().getTrainingType());
         assertEquals("Training 1", captor.getValue().getTrainingName());
+        verify(workloadPublisher).trainingAdded(captor.getValue());
         assertEquals(1.0, meterRegistry.get("gym.trainings.created").tag("trainingType", "yoga").counter().count());
     }
 
