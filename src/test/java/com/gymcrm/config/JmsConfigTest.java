@@ -10,6 +10,7 @@ import org.apache.activemq.command.ActiveMQTextMessage;
 import org.junit.jupiter.api.Test;
 import org.springframework.jms.support.converter.MessageConverter;
 
+import java.time.Duration;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,7 +21,7 @@ import static org.mockito.Mockito.when;
 
 class JmsConfigTest {
     private static final TrainerWorkloadRequest REQUEST = new TrainerWorkloadRequest(
-            "Jane.Doe", "Jane", "Doe", true, LocalDate.of(2026, 3, 5), 60, ActionType.DELETE);
+            "Jane.Doe", "Jane", "Doe", true, LocalDate.of(2026, 3, 5), Duration.ofMinutes(60), ActionType.DELETE);
 
     private final ObjectMapper objectMapper = JsonMapper.builder().findAndAddModules().build();
     private final MessageConverter converter = new JmsConfig().jacksonJmsMessageConverter(objectMapper);
@@ -42,6 +43,7 @@ class JmsConfigTest {
         assertTrue(json.contains("\"trainerUsername\":\"Jane.Doe\""));
         assertTrue(json.contains("\"isActive\":true"));
         assertTrue(json.contains("\"trainingDate\":\"2026-03-05\""));
+        assertTrue(json.contains("\"trainingDurationMinutes\":60"));
         assertTrue(json.contains("\"actionType\":\"DELETE\""));
     }
 

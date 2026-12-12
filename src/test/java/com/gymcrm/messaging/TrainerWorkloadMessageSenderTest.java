@@ -13,6 +13,7 @@ import org.springframework.jms.UncategorizedJmsException;
 import org.springframework.jms.core.JmsTemplate;
 import org.springframework.jms.core.MessagePostProcessor;
 
+import java.time.Duration;
 import java.time.LocalDate;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -27,7 +28,7 @@ import static org.mockito.Mockito.verify;
 class TrainerWorkloadMessageSenderTest {
     private static final String QUEUE = "trainer.workload.updates";
     private static final TrainerWorkloadRequest REQUEST = new TrainerWorkloadRequest(
-            "Jane.Doe", "Jane", "Doe", true, LocalDate.of(2026, 3, 5), 60, ActionType.ADD);
+            "Jane.Doe", "Jane", "Doe", true, LocalDate.of(2026, 3, 5), Duration.ofMinutes(60), ActionType.ADD);
 
     @Mock
     private JmsTemplate jmsTemplate;

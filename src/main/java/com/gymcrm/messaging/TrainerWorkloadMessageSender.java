@@ -30,8 +30,8 @@ public class TrainerWorkloadMessageSender {
             jmsTemplate.convertAndSend(properties.queue(), request, groupedByTrainer(request.trainerUsername()));
             log.info("Sent {} workload message for trainer {} to queue {}",
                     request.actionType(), request.trainerUsername(), properties.queue());
-            log.debug("Workload message details: date={}, durationMinutes={}",
-                    request.trainingDate(), request.trainingDurationMinutes());
+            log.debug("Workload message details: date={}, duration={}",
+                    request.trainingDate(), request.trainingDuration());
         } catch (JmsException e) {
             log.error("Failed to send {} workload message for trainer {} on {} to queue {}",
                     request.actionType(), request.trainerUsername(), request.trainingDate(), properties.queue(), e);

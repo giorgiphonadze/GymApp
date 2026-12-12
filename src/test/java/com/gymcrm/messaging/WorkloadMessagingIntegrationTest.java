@@ -60,7 +60,7 @@ class WorkloadMessagingIntegrationTest {
         assertEquals(trainerUsername, message.getStringProperty(TrainerWorkloadMessageSender.MESSAGE_GROUP_PROPERTY));
         TrainerWorkloadRequest request = (TrainerWorkloadRequest) jmsTemplate.getMessageConverter().fromMessage(message);
         assertEquals(ActionType.ADD, request.actionType());
-        assertEquals(45, request.trainingDurationMinutes());
+        assertEquals(Duration.ofMinutes(45), request.trainingDuration());
         assertEquals(LocalDate.of(2026, 5, 1), request.trainingDate());
     }
 

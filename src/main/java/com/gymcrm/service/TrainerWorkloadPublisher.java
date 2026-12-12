@@ -38,7 +38,7 @@ public class TrainerWorkloadPublisher {
         Trainer trainer = training.getTrainer();
         TrainerWorkloadRequest request = new TrainerWorkloadRequest(
                 trainer.getUsername(), trainer.getFirstName(), trainer.getLastName(), trainer.isActive(),
-                training.getTrainingDate(), training.getTrainingDuration().toMinutes(), actionType);
+                training.getTrainingDate(), training.getTrainingDuration(), actionType);
         log.debug("Scheduled {} workload update for trainer {} after transaction commit",
                 actionType, trainer.getUsername());
         eventPublisher.publishEvent(new TrainerWorkloadEvent(request));

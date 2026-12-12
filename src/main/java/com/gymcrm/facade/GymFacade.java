@@ -178,7 +178,7 @@ public class GymFacade {
     public void addTraining(AuthenticatedUser user, AddTrainingRequest request) {
         authorize(user, UserType.TRAINEE, request.getTraineeUsername());
         createTraining(request.getTraineeUsername(), request.getTrainerUsername(), request.getTrainingName(),
-                request.getTrainingDate(), Duration.ofMinutes(request.getTrainingDuration()));
+                request.getTrainingDate(), request.getTrainingDuration());
     }
 
     public List<TrainingTypeResponse> listTrainingTypes() {

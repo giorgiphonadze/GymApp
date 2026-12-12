@@ -52,7 +52,7 @@ class TrainerWorkloadPublisherTest {
         assertEquals("Jane", request.trainerFirstName());
         assertEquals("Doe", request.trainerLastName());
         assertTrue(request.isActive());
-        assertEquals(90, request.trainingDurationMinutes());
+        assertEquals(Duration.ofMinutes(90), request.trainingDuration());
         assertEquals(LocalDate.of(2026, 3, 5), request.trainingDate());
     }
 
