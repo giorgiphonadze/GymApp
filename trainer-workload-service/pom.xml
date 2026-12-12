@@ -20,6 +20,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <spring-cloud.version>2023.0.3</spring-cloud.version>
         <jacoco.version>0.8.12</jacoco.version>
+        <mongo-java-server.version>1.45.0</mongo-java-server.version>
         <jacoco.minimum.line.coverage>0.60</jacoco.minimum.line.coverage>
     </properties>
 
@@ -63,7 +64,17 @@
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-mongodb</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>de.bwaldvogel</groupId>
+            <artifactId>mongo-java-server</artifactId>
+            <version>${mongo-java-server.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

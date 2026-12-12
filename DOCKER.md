@@ -52,7 +52,7 @@ docker compose down -v              # also delete database data
 
 ## Microservices stack
 
-`compose.yml` runs `db`, `activemq` (ActiveMQ Classic broker), `eureka` (Discovery Server, `eureka-server/`), `trainer-workload` (`trainer-workload-service/`, 2 replicas by default) and `app` (Gym CRM), each with its own image and healthcheck.
+`compose.yml` runs `db`, `activemq` (ActiveMQ Classic broker), `mongo` (workload summaries), `eureka` (Discovery Server, `eureka-server/`), `trainer-workload` (`trainer-workload-service/`, 2 replicas by default) and `app` (Gym CRM), each with its own image and healthcheck.
 
     docker compose up -d --build
     docker compose ps                                  # every service should become (healthy)
@@ -62,7 +62,22 @@ docker compose down -v              # also delete database data
     curl http://localhost:8081/swagger-ui.html         # Trainer Workload Swagger contract
     start http://localhost:8161/admin/queues.jsp       # ActiveMQ console (ACTIVEMQ_WEB_USER / ACTIVEMQ_WEB_PASSWORD)
 
-Startup: `eureka` and `activemq` must be healthy before `trainer-workload` and `app` start.
+Startup: `eureka` and `activemq` must be healthy before `trainer-workload` and `app` start; `trainer-workload` also waits for `mongo`.
+
+### Workload storage (MongoDB)
+
+The workload service keeps one document per trainer in the `trainer_workloads` collection: username, first name, last name, status (boolean) and a list of years, each with a list of months holding the numeric `trainingsSummaryDuration`.
+
+- Indexes: unique `trainer_username_uq` on `trainerUsername`, compound `trainer_first_name_last_name_idx` on `trainerFirstName` + `trainerLastName` (used by `GET /api/trainer-workloads?firstName=..&lastName=..`).
+- Documents are validated before every save and use optimistic locking, so a concurrent update is rolled back and the message redelivered.
+- Connection: `MONGODB_URI` (required in `stg` and `prod`, defaults to `mongodb://localhost:27017/trainer_workload` in `local` and `dev`); compose builds it from `MONGO_USER` / `MONGO_PASSWORD`.
+
+### Transaction logging
+
+Every REST request to either application gets a transaction id: the `X-Transaction-Id` request header when it is safe (letters, digits and dashes, up to 64 characters), otherwise a generated UUID. The id is returned in the response header, printed in every log line as `[txId=...]`, and sent with each workload message as the `transactionId` JMS property, so one id follows a training from Gym CRM into the workload service.
+
+- Transaction level: `Transaction started / completed / failed` with method and path (or JMS message id), outcome and duration.
+- Operation level: `Operation [search] / [create] / [update] / [save]` lines inside a transaction.
 
 ### Asynchronous communication (ActiveMQ)
 
@@ -77,4 +92,4 @@ Gym CRM no longer calls the workload service over REST. When a training is added
 
 Failure demo: `docker compose stop trainer-workload`, add a few trainings (they wait in the queue, see the ActiveMQ console), `docker compose start trainer-workload` and the backlog is processed.
 
-Run without Docker: start a broker (`docker run -d -p 61616:61616 -p 8161:8161 apache/activemq-classic:6.1.3`), then run both applications with the default `local` profile.
+Run without Docker: start a broker (`docker run -d -p 61616:61616 -p 8161:8161 apache/activemq-classic:6.1.3`) and MongoDB (`docker run -d -p 27017:27017 mongo:7.0`), then run both applications with the default `local` profile.

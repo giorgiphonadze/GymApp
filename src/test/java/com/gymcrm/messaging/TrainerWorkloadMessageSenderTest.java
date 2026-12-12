@@ -2,6 +2,7 @@ package com.gymcrm.messaging;
 
 import com.gymcrm.dto.TrainerWorkloadRequest;
 import com.gymcrm.dto.TrainerWorkloadRequest.ActionType;
+import com.gymcrm.logging.TransactionContext;
 import jakarta.jms.Message;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,8 +28,10 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class TrainerWorkloadMessageSenderTest {
     private static final String QUEUE = "trainer.workload.updates";
+    private static final String TRANSACTION_ID = "tx-123";
     private static final TrainerWorkloadRequest REQUEST = new TrainerWorkloadRequest(
             "Jane.Doe", "Jane", "Doe", true, LocalDate.of(2026, 3, 5), Duration.ofMinutes(60), ActionType.ADD);
+    private static final TrainerWorkloadEvent EVENT = new TrainerWorkloadEvent(REQUEST, TRANSACTION_ID);
 
     @Mock
     private JmsTemplate jmsTemplate;
@@ -40,24 +43,33 @@ class TrainerWorkloadMessageSenderTest {
         sender = new TrainerWorkloadMessageSender(jmsTemplate, new WorkloadMessagingProperties(QUEUE));
     }
 
+    private Message postProcessSentMessage() throws Exception {
+        ArgumentCaptor<MessagePostProcessor> captor = ArgumentCaptor.forClass(MessagePostProcessor.class);
+        verify(jmsTemplate).convertAndSend(eq(QUEUE), eq(REQUEST), captor.capture());
+        Message message = mock(Message.class);
+        assertSame(message, captor.getValue().postProcessMessage(message));
+        return message;
+    }
+
     @Test
     void requestIsSentToConfiguredQueue() {
-        sender.send(new TrainerWorkloadEvent(REQUEST));
+        sender.send(EVENT);
 
         verify(jmsTemplate).convertAndSend(eq(QUEUE), eq(REQUEST), any(MessagePostProcessor.class));
     }
 
     @Test
     void messagesAreGroupedByTrainerToPreserveOrderAcrossConsumers() throws Exception {
-        sender.send(new TrainerWorkloadEvent(REQUEST));
-        ArgumentCaptor<MessagePostProcessor> captor = ArgumentCaptor.forClass(MessagePostProcessor.class);
-        verify(jmsTemplate).convertAndSend(eq(QUEUE), eq(REQUEST), captor.capture());
-        Message message = mock(Message.class);
+        sender.send(EVENT);
 
-        Message processed = captor.getValue().postProcessMessage(message);
+        verify(postProcessSentMessage()).setStringProperty(TrainerWorkloadMessageSender.MESSAGE_GROUP_PROPERTY, "Jane.Doe");
+    }
 
-        assertSame(message, processed);
-        verify(message).setStringProperty(TrainerWorkloadMessageSender.MESSAGE_GROUP_PROPERTY, "Jane.Doe");
+    @Test
+    void transactionIdIsPropagatedToTheWorkloadService() throws Exception {
+        sender.send(EVENT);
+
+        verify(postProcessSentMessage()).setStringProperty(TransactionContext.JMS_PROPERTY, TRANSACTION_ID);
     }
 
     @Test
@@ -65,6 +77,6 @@ class TrainerWorkloadMessageSenderTest {
         doThrow(new UncategorizedJmsException("broker down"))
                 .when(jmsTemplate).convertAndSend(eq(QUEUE), eq(REQUEST), any(MessagePostProcessor.class));
 
-        assertDoesNotThrow(() -> sender.send(new TrainerWorkloadEvent(REQUEST)));
+        assertDoesNotThrow(() -> sender.send(EVENT));
     }
 }

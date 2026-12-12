@@ -2,13 +2,16 @@ package com.gymcrm.workload.messaging;
 
 import com.gymcrm.workload.config.JmsConfig;
 import com.gymcrm.workload.dto.WorkloadUpdateRequest;
+import com.gymcrm.workload.exception.TrainerNotFoundException;
 import com.gymcrm.workload.model.ActionType;
 import com.gymcrm.workload.service.TrainerWorkloadService;
+import com.gymcrm.workload.support.InMemoryMongoConfig;
 import jakarta.jms.Message;
 import jakarta.jms.TextMessage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.jms.core.JmsTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -22,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 @SpringBootTest
 @ActiveProfiles({"local", "test"})
+@Import(InMemoryMongoConfig.class)
 class WorkloadMessagingIntegrationTest {
     private static final String QUEUE = "trainer.workload.updates";
     private static final String DLQ = "trainer.workload.updates.dlq";
@@ -45,8 +49,9 @@ class WorkloadMessagingIntegrationTest {
         sendGroupedByTrainer(new WorkloadUpdateRequest("Ann.Lee", "Ann", "Lee", true, date, 90, ActionType.ADD));
         sendGroupedByTrainer(new WorkloadUpdateRequest("Ann.Lee", "Ann", "Lee", true, date, 30, ActionType.DELETE));
 
-        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+        await().atMost(Duration.ofSeconds(10)).ignoreException(TrainerNotFoundException.class).untilAsserted(() ->
                 assertEquals(Map.of(2026, Map.of(4, 60L)), service.getSummary("Ann.Lee").minutesByYearAndMonth()));
+        assertEquals(1, service.findByFullName("Ann", "Lee").size());
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.gymcrm.messaging;
 
 import com.gymcrm.dto.TrainerWorkloadRequest;
+import com.gymcrm.logging.TransactionContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jms.JmsException;
@@ -27,9 +28,10 @@ public class TrainerWorkloadMessageSender {
     public void send(TrainerWorkloadEvent event) {
         TrainerWorkloadRequest request = event.request();
         try {
-            jmsTemplate.convertAndSend(properties.queue(), request, groupedByTrainer(request.trainerUsername()));
-            log.info("Sent {} workload message for trainer {} to queue {}",
-                    request.actionType(), request.trainerUsername(), properties.queue());
+            jmsTemplate.convertAndSend(properties.queue(), request,
+                    withHeaders(request.trainerUsername(), event.transactionId()));
+            log.info("Sent {} workload message for trainer {} to queue {} in transaction {}",
+                    request.actionType(), request.trainerUsername(), properties.queue(), event.transactionId());
             log.debug("Workload message details: date={}, duration={}",
                     request.trainingDate(), request.trainingDuration());
         } catch (JmsException e) {
@@ -38,9 +40,10 @@ public class TrainerWorkloadMessageSender {
         }
     }
 
-    private MessagePostProcessor groupedByTrainer(String trainerUsername) {
+    private MessagePostProcessor withHeaders(String trainerUsername, String transactionId) {
         return message -> {
             message.setStringProperty(MESSAGE_GROUP_PROPERTY, trainerUsername);
+            message.setStringProperty(TransactionContext.JMS_PROPERTY, transactionId);
             return message;
         };
     }

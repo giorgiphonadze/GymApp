@@ -4,6 +4,7 @@ import com.gymcrm.domain.Trainer;
 import com.gymcrm.domain.Training;
 import com.gymcrm.dto.TrainerWorkloadRequest;
 import com.gymcrm.dto.TrainerWorkloadRequest.ActionType;
+import com.gymcrm.logging.TransactionContext;
 import com.gymcrm.messaging.TrainerWorkloadEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,7 +24,7 @@ public class TrainerWorkloadPublisher {
     }
 
     public void trainingAdded(Training training) {
-        publish(training, ActionType.ADD);
+        publish(training, ActionType.ADD, TransactionContext.currentOrNew());
     }
 
     public void trainingsDeleted(Collection<Training> trainings) {
@@ -31,16 +32,17 @@ public class TrainerWorkloadPublisher {
             return;
         }
         log.debug("Publishing {} deleted trainings to the workload service", trainings.size());
-        trainings.forEach(training -> publish(training, ActionType.DELETE));
+        String transactionId = TransactionContext.currentOrNew();
+        trainings.forEach(training -> publish(training, ActionType.DELETE, transactionId));
     }
 
-    private void publish(Training training, ActionType actionType) {
+    private void publish(Training training, ActionType actionType, String transactionId) {
         Trainer trainer = training.getTrainer();
         TrainerWorkloadRequest request = new TrainerWorkloadRequest(
                 trainer.getUsername(), trainer.getFirstName(), trainer.getLastName(), trainer.isActive(),
                 training.getTrainingDate(), training.getTrainingDuration(), actionType);
         log.debug("Scheduled {} workload update for trainer {} after transaction commit",
                 actionType, trainer.getUsername());
-        eventPublisher.publishEvent(new TrainerWorkloadEvent(request));
+        eventPublisher.publishEvent(new TrainerWorkloadEvent(request, transactionId));
     }
 }

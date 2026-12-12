@@ -10,6 +10,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
 @Service
 public class TrainerWorkloadService {
     private static final Logger log = LoggerFactory.getLogger(TrainerWorkloadService.class);
@@ -21,22 +25,57 @@ public class TrainerWorkloadService {
     }
 
     public void update(WorkloadUpdateRequest request) {
-        TrainerWorkload workload = repository.getOrCreate(request.trainerUsername());
+        String username = request.trainerUsername();
+        Optional<TrainerWorkload> existing = findByUsername(username);
+        if (existing.isEmpty() && request.actionType() == ActionType.DELETE) {
+            log.warn("Operation [update]: skipped DELETE of {} minutes for trainer {} because no workload is stored",
+                    request.trainingDurationMinutes(), username);
+            return;
+        }
+        TrainerWorkload workload = existing.orElseGet(() -> create(request));
         workload.updateProfile(request.trainerFirstName(), request.trainerLastName(), request.isActive());
-        long delta = request.actionType() == ActionType.ADD
-                ? request.trainingDurationMinutes()
-                : -request.trainingDurationMinutes();
-        long total = workload.adjustMinutes(request.trainingDate().getYear(), request.trainingDate().getMonthValue(), delta);
-        log.info("Applied {} of {} minutes for trainer {}, month total is now {}",
-                request.actionType(), request.trainingDurationMinutes(), request.trainerUsername(), total);
+
+        LocalDate date = request.trainingDate();
+        long total = workload.addDuration(date.getYear(), date.getMonthValue(), signedDuration(request));
+        log.debug("Operation [update]: applied {} of {} minutes for trainer {} in {}-{}, month total is {} minutes",
+                request.actionType(), request.trainingDurationMinutes(), username,
+                date.getYear(), date.getMonthValue(), total);
+
+        repository.save(workload);
+        log.info("Operation [save]: workload of trainer {} saved, {}-{} total is {} minutes",
+                username, date.getYear(), date.getMonthValue(), total);
     }
 
     public WorkloadSummaryResponse getSummary(String username) {
-        TrainerWorkload workload = repository.findByUsername(username)
+        return findByUsername(username)
+                .map(WorkloadSummaryResponse::from)
                 .orElseThrow(() -> new TrainerNotFoundException(username));
-        log.debug("Returning workload summary for trainer {}", username);
-        return new WorkloadSummaryResponse(workload.getUsername(), workload.getFirstName(), workload.getLastName(),
-                workload.isActive(), workload.snapshot());
+    }
+
+    public List<WorkloadSummaryResponse> findByFullName(String firstName, String lastName) {
+        List<WorkloadSummaryResponse> summaries = repository
+                .findByTrainerFirstNameAndTrainerLastName(firstName, lastName).stream()
+                .map(WorkloadSummaryResponse::from)
+                .toList();
+        log.debug("Operation [search]: found {} workloads of trainers named {} {}", summaries.size(), firstName, lastName);
+        return summaries;
+    }
+
+    private Optional<TrainerWorkload> findByUsername(String username) {
+        Optional<TrainerWorkload> workload = repository.findByTrainerUsername(username);
+        log.debug("Operation [search]: workload of trainer {} {}", username, workload.isPresent() ? "found" : "not found");
+        return workload;
+    }
+
+    private TrainerWorkload create(WorkloadUpdateRequest request) {
+        log.info("Operation [create]: new workload document for trainer {}", request.trainerUsername());
+        return TrainerWorkload.create(request.trainerUsername(), request.trainerFirstName(),
+                request.trainerLastName(), request.isActive());
+    }
+
+    private static long signedDuration(WorkloadUpdateRequest request) {
+        return request.actionType() == ActionType.ADD
+                ? request.trainingDurationMinutes()
+                : -request.trainingDurationMinutes();
     }
 }
-

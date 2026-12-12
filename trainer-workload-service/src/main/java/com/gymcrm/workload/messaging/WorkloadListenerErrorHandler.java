@@ -17,8 +17,9 @@ public class WorkloadListenerErrorHandler implements ErrorHandler {
 
     @Override
     public void handleError(Throwable error) {
-        log.error("Processing of a workload message from queue {} failed; the transaction was rolled back and the "
+        log.error("Processing of a workload message from queue {} failed: {}; the transaction was rolled back and the "
                         + "broker will redeliver it up to {} times before moving it to its dead letter queue",
-                properties.queue(), properties.redelivery().maxRedeliveries(), error);
+                properties.queue(), error.getMessage(), properties.redelivery().maxRedeliveries());
+        log.debug("Workload message failure details", error);
     }
 }
