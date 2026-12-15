@@ -1,5 +1,7 @@
 package com.gymcrm.domain;
 
+import java.util.Arrays;
+
 public enum TrainingType {
     YOGA("Yoga"),
     BJJ("BJJ"),
@@ -17,6 +19,13 @@ public enum TrainingType {
 
     public String getTrainingTypeName() {
         return name;
+    }
+
+    public static TrainingType fromName(String value) {
+        return Arrays.stream(values())
+                .filter(type -> type.name().equalsIgnoreCase(value))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Unknown training type: " + value));
     }
 
     @Override

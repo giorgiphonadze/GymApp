@@ -61,7 +61,8 @@ public class TrainingService {
     public List<Training> getTraineeTrainings(String username, LocalDate fromDate,
                                               LocalDate toDate, String trainerName, String trainingTypeName) {
         authenticationService.requireTrainee(username);
-        return trainingDAO.findTraineeTrainings(username, fromDate, toDate, trainerName, trainingTypeName);
+        TrainingType trainingType = trainingTypeName == null ? null : TrainingType.fromName(trainingTypeName);
+        return trainingDAO.findTraineeTrainings(username, fromDate, toDate, trainerName, trainingType);
     }
 
     @Transactional(readOnly = true)

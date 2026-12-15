@@ -32,19 +32,19 @@ public class TrainingDAO extends AbstractDAO {
         return getCurrentSession().createQuery("from Training", Training.class).list();
     }
 
-    public List<Training> findTraineeTrainings(String username, LocalDate fromDate, LocalDate toDate, String trainerName, String trainingTypeName) {
+    public List<Training> findTraineeTrainings(String username, LocalDate fromDate, LocalDate toDate, String trainerName, TrainingType trainingType) {
         StringBuilder hql = new StringBuilder("select t from Training t where t.trainee.username = :username");
         if (fromDate != null) hql.append(" and t.trainingDate >= :fromDate");
         if (toDate != null) hql.append(" and t.trainingDate <= :toDate");
         if (trainerName != null) hql.append(" and t.trainer.firstName = :trainerName");
-        if (trainingTypeName != null) hql.append(" and t.trainingType = :trainingType");
+        if (trainingType != null) hql.append(" and t.trainingType = :trainingType");
 
         Query<Training> query = getCurrentSession().createQuery(hql.toString(), Training.class);
         query.setParameter("username", username);
         if (fromDate != null) query.setParameter("fromDate", fromDate);
         if (toDate != null) query.setParameter("toDate", toDate);
         if (trainerName != null) query.setParameter("trainerName", trainerName);
-        if (trainingTypeName != null) query.setParameter("trainingType", TrainingType.valueOf(trainingTypeName.toUpperCase()));
+        if (trainingType != null) query.setParameter("trainingType", trainingType);
 
         return query.list();
     }

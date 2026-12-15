@@ -113,9 +113,20 @@ class TrainingServiceTest {
     void getTraineeTrainingsDelegatesFiltersToDao() {
         List<Training> expected = List.of(new Training());
         when(traineeDAO.findByUsername("trainee")).thenReturn(Optional.of(traineeWithPassword("pass")));
-        when(trainingDAO.findTraineeTrainings("trainee", null, null, "Alice", "YOGA")).thenReturn(expected);
+        when(trainingDAO.findTraineeTrainings("trainee", null, null, "Alice", TrainingType.YOGA)).thenReturn(expected);
 
-        assertSame(expected, trainingService.getTraineeTrainings("trainee", null, null, "Alice", "YOGA"));
+        assertSame(expected, trainingService.getTraineeTrainings("trainee", null, null, "Alice", "Yoga"));
+    }
+
+    @Test
+    void getTraineeTrainingsRejectsUnknownTrainingType() {
+        when(traineeDAO.findByUsername("trainee")).thenReturn(Optional.of(traineeWithPassword("pass")));
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> trainingService.getTraineeTrainings("trainee", null, null, null, "Dance"));
+
+        assertEquals("Unknown training type: Dance", e.getMessage());
+        verify(trainingDAO, never()).findTraineeTrainings(any(), any(), any(), any(), any());
     }
 
     @Test
