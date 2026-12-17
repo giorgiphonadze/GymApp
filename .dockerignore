@@ -5,6 +5,8 @@ target/
 .vscode/
 *.iml
 .env
-docker-compose*.yml
+compose*.yml
 Dockerfile
 *.md
+eureka-server/
+trainer-workload-service/

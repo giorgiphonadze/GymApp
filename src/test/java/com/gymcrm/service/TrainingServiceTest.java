@@ -36,6 +36,8 @@ class TrainingServiceTest {
     private TraineeDAO traineeDAO;
     @Mock
     private TrainerDAO trainerDAO;
+    @Mock
+    private TrainerWorkloadPublisher workloadPublisher;
 
     private SimpleMeterRegistry meterRegistry;
     private TrainingService trainingService;
@@ -45,7 +47,8 @@ class TrainingServiceTest {
         meterRegistry = new SimpleMeterRegistry();
         GymMetrics metrics = new GymMetrics(meterRegistry);
         trainingService = new TrainingService(trainingDAO, trainerDAO,
-                new AuthenticationService(traineeDAO, trainerDAO, new BCryptPasswordEncoder(4), metrics), metrics);
+                new AuthenticationService(traineeDAO, trainerDAO, new BCryptPasswordEncoder(4), metrics), metrics,
+                workloadPublisher);
     }
 
     private Trainee traineeWithPassword(String password) {
@@ -72,6 +75,7 @@ class TrainingServiceTest {
         verify(trainingDAO).save(captor.capture());
         assertEquals(TrainingType.YOGA, captor.getValue().getTrainingType());
         assertEquals("Training 1", captor.getValue().getTrainingName());
+        verify(workloadPublisher).trainingAdded(captor.getValue());
         assertEquals(1.0, meterRegistry.get("gym.trainings.created").tag("trainingType", "yoga").counter().count());
     }
 
@@ -109,9 +113,20 @@ class TrainingServiceTest {
     void getTraineeTrainingsDelegatesFiltersToDao() {
         List<Training> expected = List.of(new Training());
         when(traineeDAO.findByUsername("trainee")).thenReturn(Optional.of(traineeWithPassword("pass")));
-        when(trainingDAO.findTraineeTrainings("trainee", null, null, "Alice", "YOGA")).thenReturn(expected);
+        when(trainingDAO.findTraineeTrainings("trainee", null, null, "Alice", TrainingType.YOGA)).thenReturn(expected);
 
-        assertSame(expected, trainingService.getTraineeTrainings("trainee", null, null, "Alice", "YOGA"));
+        assertSame(expected, trainingService.getTraineeTrainings("trainee", null, null, "Alice", "Yoga"));
+    }
+
+    @Test
+    void getTraineeTrainingsRejectsUnknownTrainingType() {
+        when(traineeDAO.findByUsername("trainee")).thenReturn(Optional.of(traineeWithPassword("pass")));
+
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> trainingService.getTraineeTrainings("trainee", null, null, null, "Dance"));
+
+        assertEquals("Unknown training type: Dance", e.getMessage());
+        verify(trainingDAO, never()).findTraineeTrainings(any(), any(), any(), any(), any());
     }
 
     @Test

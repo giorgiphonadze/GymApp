@@ -284,7 +284,7 @@ class GymFacadeTest {
     @Test
     void addTrainingRequiresTokenOfTheTrainee() {
         AddTrainingRequest request = new AddTrainingRequest("trainee", "trainer", "workout",
-                LocalDate.of(2030, 1, 1), 60);
+                LocalDate.of(2030, 1, 1), Duration.ofMinutes(60));
 
         facade.addTraining(trainee("trainee"), request);
         verify(trainingService).createTraining("trainee", "trainer", "workout",

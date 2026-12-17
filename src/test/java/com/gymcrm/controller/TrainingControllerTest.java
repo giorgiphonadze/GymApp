@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -48,7 +49,7 @@ public class TrainingControllerTest {
 
     @Test
     void testAddTraining() throws Exception {
-        AddTrainingRequest request = new AddTrainingRequest("trainee", "trainer", "workout", LocalDate.now(), 60);
+        AddTrainingRequest request = new AddTrainingRequest("trainee", "trainer", "workout", LocalDate.now(), Duration.ofMinutes(60));
 
         mockMvc.perform(post("/trainings")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -60,7 +61,7 @@ public class TrainingControllerTest {
 
     @Test
     void testAddTrainingForAnotherTraineeIsForbidden() throws Exception {
-        AddTrainingRequest request = new AddTrainingRequest("someone-else", "trainer", "workout", LocalDate.now(), 60);
+        AddTrainingRequest request = new AddTrainingRequest("someone-else", "trainer", "workout", LocalDate.now(), Duration.ofMinutes(60));
         doThrow(new ForbiddenException("Access denied: the token does not belong to the requested trainee account"))
                 .when(gymFacade).addTraining(user, request);
 
@@ -72,7 +73,19 @@ public class TrainingControllerTest {
 
     @Test
     void testAddTrainingWithInvalidBodyIsBadRequest() throws Exception {
-        AddTrainingRequest request = new AddTrainingRequest("", "trainer", "workout", LocalDate.now(), 60);
+        AddTrainingRequest request = new AddTrainingRequest("", "trainer", "workout", LocalDate.now(), Duration.ofMinutes(60));
+
+        mockMvc.perform(post("/trainings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(gymFacade);
+    }
+
+    @Test
+    void testAddTrainingWithNonPositiveDurationIsBadRequest() throws Exception {
+        AddTrainingRequest request = new AddTrainingRequest("trainee", "trainer", "workout", LocalDate.now(), Duration.ZERO);
 
         mockMvc.perform(post("/trainings")
                 .contentType(MediaType.APPLICATION_JSON)

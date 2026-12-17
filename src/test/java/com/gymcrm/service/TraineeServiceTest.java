@@ -4,6 +4,7 @@ import com.gymcrm.dao.TraineeDAO;
 import com.gymcrm.dao.TrainerDAO;
 import com.gymcrm.domain.Trainee;
 import com.gymcrm.domain.Trainer;
+import com.gymcrm.domain.Training;
 import com.gymcrm.exception.PasswordException;
 import com.gymcrm.metrics.GymMetrics;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -32,6 +33,8 @@ class TraineeServiceTest {
     private TraineeDAO traineeDAO;
     @Mock
     private TrainerDAO trainerDAO;
+    @Mock
+    private TrainerWorkloadPublisher workloadPublisher;
 
     private static final PasswordEncoder ENCODER = new BCryptPasswordEncoder(4);
 
@@ -43,7 +46,8 @@ class TraineeServiceTest {
         meterRegistry = new SimpleMeterRegistry();
         GymMetrics metrics = new GymMetrics(meterRegistry);
         traineeService = new TraineeService(traineeDAO, trainerDAO,
-                new AuthenticationService(traineeDAO, trainerDAO, ENCODER, metrics), ENCODER, metrics);
+                new AuthenticationService(traineeDAO, trainerDAO, ENCODER, metrics), ENCODER, metrics,
+                workloadPublisher);
     }
 
     private Trainee traineeWithPassword(String password) {
@@ -140,6 +144,18 @@ class TraineeServiceTest {
         traineeService.deleteTrainee("John.Smith");
 
         verify(traineeDAO).delete(trainee);
+    }
+
+    @Test
+    void deleteTraineeReportsTrainingsToWorkloadService() {
+        Trainee trainee = traineeWithPassword("pass");
+        Training training = new Training();
+        trainee.setTrainings(List.of(training));
+        when(traineeDAO.findByUsername("John.Smith")).thenReturn(Optional.of(trainee));
+
+        traineeService.deleteTrainee("John.Smith");
+
+        verify(workloadPublisher).trainingsDeleted(List.of(training));
     }
 
     @Test
